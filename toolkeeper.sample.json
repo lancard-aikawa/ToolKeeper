@@ -78,5 +78,99 @@
     "gswin64c",
     "7z"
   ],
-  "env_fix": false
+  "env_fix": false,
+  "clean": [
+    {
+      "name": "temp",
+      "path": "%TEMP%",
+      "glob": "*",
+      "older_than_days": 30
+    },
+    {
+      "name": "claude-scratchpad",
+      "path": "%TEMP%\\claude",
+      "glob": "*/*-*-*-*-*",
+      "older_than_days": 30
+    },
+    {
+      "name": "claude-file-history",
+      "path": "~\\.claude\\file-history",
+      "glob": "*",
+      "older_than_days": 30
+    },
+    {
+      "name": "npx",
+      "path": "%LOCALAPPDATA%\\npm-cache\\_npx",
+      "glob": "*",
+      "older_than_days": 30
+    },
+    {
+      "name": "npm-cache",
+      "path": "%LOCALAPPDATA%\\npm-cache\\_cacache",
+      "glob": "*",
+      "every_days": 30
+    },
+    {
+      "name": "pip-cache",
+      "path": "%LOCALAPPDATA%\\pip\\cache",
+      "glob": "*",
+      "every_days": 30
+    },
+    {
+      "name": "pnpm-cache",
+      "path": "%LOCALAPPDATA%\\pnpm-cache",
+      "glob": "*",
+      "every_days": 30
+    },
+    {
+      "name": "uv",
+      "run": [
+        [
+          "uv",
+          "cache",
+          "prune"
+        ]
+      ],
+      "every_days": 7
+    },
+    {
+      "name": "docker",
+      "if": [
+        "docker",
+        "info"
+      ],
+      "every_days": 7,
+      "run": [
+        [
+          "docker",
+          "builder",
+          "prune",
+          "-f",
+          "--filter",
+          "until=720h"
+        ],
+        [
+          "docker",
+          "image",
+          "prune",
+          "-f"
+        ],
+        [
+          "docker",
+          "container",
+          "prune",
+          "-f",
+          "--filter",
+          "until=720h"
+        ]
+      ]
+    },
+    {
+      "name": "playwright-mcp-profiles",
+      "path": "%LOCALAPPDATA%\\ms-playwright",
+      "glob": "mcp-chrome-*",
+      "older_than_days": 60,
+      "enabled": false
+    }
+  ]
 }

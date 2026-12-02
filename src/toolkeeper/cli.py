@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import __version__, check, firewall, store, winget
 from .labels import ENV_KIND, ENV_STATE, FW_DIRECTION, FW_STATE, SCOPE_LABEL, TIER_LABEL, note_text
+from . import clean as cleanmod
 from . import config as cfgmod
 from . import env as envmod
 from . import status as statusmod
@@ -50,7 +51,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument("--config", help="設定ファイル（既定: プログラムの置き場所の toolkeeper.json）")
     p.add_argument("--data", help="データの場所（設定より優先）")
-    p.add_argument("--log", action="store_true", help="今回の出力を <data>/last-run.log に書く（定期実行の pythonw 用）")
+    p.add_argument("--log", action="store_true",
+                   help="今回の出力を <data>/last-run.log（clean は last-clean.log）に書く（定期実行の pythonw 用）")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="全部を調べ、<data>/check.json に書く。前回から増えた更新を出す")
     ls = sub.add_parser("list", help="check.json を表で出す")
@@ -62,6 +64,8 @@ def _build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--fix", nargs="+", metavar="ID", help="出した行の ID を直す（直し方のある行だけ。マシンの分は UAC が出る）")
     ev.add_argument("--undo", action="store_true", help="最後の変更を 1 つ戻す")
     sub.add_parser("firewall", help="ファイアウォールの規則のうち、プログラムを指す物を出す（見るだけ）")
+    cl = sub.add_parser("clean", help="取り直せる一時ファイルとキャッシュを掃除する（既定は消す物を出すだけ）")
+    cl.add_argument("--apply", action="store_true", help="本当に消す")
     st = sub.add_parser("status", help="使える状態か")
     st.add_argument("--json", action="store_true", help="JSON で出す")
     sub.add_parser("gui", help="画面を開く（pythonw で scripts/toolkeeper-launch.py gui なら黒い窓が出ない）")
@@ -113,7 +117,8 @@ def main(argv: list[str] | None = None) -> int:
         return _dispatch(args, cfg, data)
     # pythonw では標準出力が捨てられるので、今回の出力をファイルに残す（design.md §5）
     data.mkdir(parents=True, exist_ok=True)
-    with open(data / "last-run.log", "w", encoding="utf-8", newline="\n") as log, \
+    log_name = "last-clean.log" if args.command == "clean" else "last-run.log"  # check のログを掃除で上書きしない
+    with open(data / log_name, "w", encoding="utf-8", newline="\n") as log, \
             contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
         print(f"{store.iso(store.now())} toolkeeper {' '.join(argv if argv is not None else sys.argv[1:])}")
         try:
@@ -177,7 +182,50 @@ def _firewall(cfg: dict, read_rules=firewall.read_rules, read_registry=envmod.re
     return EXIT_OK
 
 
+def _clean(cfg: dict, data: Path, apply: bool) -> int:
+    """掃除（§11）。apply でなければ消す物を出すだけ"""
+    try:
+        with store.exclusive(data, cleanmod.LOCK_NAME):
+            results = cleanmod.run(cfg, data, apply)
+    except store.Busy as e:
+        print(e, file=sys.stderr)
+        return EXIT_BUSY
+    total = failed = 0
+    for r in results:
+        head = f"{_fit(r['name'], 24)} "
+        if "skipped" in r:
+            print(f"  -  {head}飛ばす: {r['skipped']}")
+            continue
+        mark = " ! " if r.get("errors") else (" * " if apply else " ? ")
+        if "plan" in r:
+            print(f"{mark} {head}動かす: " + " / ".join(r["plan"]))
+        elif "found" in r and not apply:
+            print(f"{mark} {head}{r['found']} 件 {cleanmod.human(r['bytes'])}")
+            total += r["bytes"]
+        elif "found" in r:
+            kept = f"、使っているので残した {r['kept']} 件" if r["kept"] else ""
+            stuck = f"、消せなかった {r['stuck']} 件" if r["stuck"] else ""
+            print(f"{mark} {head}{r['removed']} / {r['found']} 件 {cleanmod.human(r['freed'])} 消した{kept}{stuck}")
+            for s in r["stuck_reasons"]:
+                print(f"      残った: {s}")
+            total += r["freed"]
+        else:
+            print(f"{mark} {head}動かした")
+        for t in r.get("tail") or []:
+            print(f"      {t}")
+        for e in r.get("errors") or []:
+            print(f"      失敗: {e}")
+        failed += bool(r.get("errors"))
+    if apply:
+        print(f"消した大きさ {cleanmod.human(total)}（コマンドで消した分は含まない）、失敗 {failed} 件")
+    else:
+        print(f"消す候補 {cleanmod.human(total)}（コマンドの分は含まない）。消すには toolkeeper clean --apply")
+    return EXIT_FAILED if failed else EXIT_OK
+
+
 def _dispatch(args, cfg: dict, data: Path) -> int:
+    if args.command == "clean":
+        return _clean(cfg, data, args.apply)
     if args.command == "check":
         try:
             with store.exclusive(data):

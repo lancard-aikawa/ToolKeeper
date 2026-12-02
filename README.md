@@ -44,6 +44,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-task.ps1 -U
 タスクは調べるだけで、何も入れない。結果は `data\last-run.log` とタスクの「前回の実行結果」
 （0 成功、1 ToolKeeper の不具合、2 使い方、3 実行中、4 調べられなかった取得元がある）で見る。
 
+## 掃除
+
+成功したらほぼ二度と使わない一時ファイルとキャッシュ（`%TEMP%`、Claude Code の scratchpad と file-history、npm・pip・pnpm のキャッシュ、
+`uv cache prune`、Docker の build cache）を消す。消すのは取り直せるか作り直せる物だけ。対象と日数は `toolkeeper.json` の `clean`（[docs/design.md](docs/design.md) §11）。
+
+```
+python -m toolkeeper clean            # 消す物と大きさを出すだけ
+python -m toolkeeper clean --apply    # 消す
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-task.ps1 -Clean              # 週 1 回（月曜 9:30）消すタスクを登録
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-task.ps1 -Clean -Unregister  # 外す
+```
+
+中のファイルを開いているフォルダは飛ばす。結果は `data\last-clean.log` と `data\clean-history.jsonl`。
+
 ## 開発
 
 ```cmd

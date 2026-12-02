@@ -2,6 +2,20 @@
 
 <!-- 見出しは `## <版番号>` の形にする。まだ出していない変更は「## 未公開」に書き、リリースのときに版番号へ書き換える -->
 
+## 未公開
+
+上げるときに気を付けること:
+
+- `check.json` と `status --json` の形（`schema`）は 1 のまま。`status --json` に `clean` を足しただけ
+- 掃除は、`toolkeeper clean --apply` を打つか `register-task.ps1 -Clean` でタスクを登録したときだけ動く。上げただけでは何も消さない
+
+変更:
+
+- 掃除（`toolkeeper clean`、design.md §11）。`%TEMP%`・Claude Code の scratchpad と file-history・npx・npm / pip / pnpm のキャッシュは古い物か一定の日数ごとに消し、
+  uv は `uv cache prune`、Docker は build cache と宙に浮いたイメージを消す。既定は消す物を出すだけで、`--apply` で消す。
+  中のファイルを開いているフォルダは飛ばし、リンクはたどらない
+- `scripts\register-task.ps1 -Clean` で、週 1 回消すタスク「ToolKeeper clean」を登録できる。ログは `data\last-clean.log`
+
 ## 0.4.0
 - Python の要らない exe を Release に付ける（`ToolKeeper-<版>-win-x64.zip`、design.md §9.3）。`toolkeeper.exe`（コマンド）と `toolkeeperw.exe`（窓を出さない。画面と定期実行）。
   設定とデータは exe の隣に置き、zip には入れない。手元では `scripts\build-exe.cmd` で作る

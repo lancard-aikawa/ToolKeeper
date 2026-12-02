@@ -3,9 +3,13 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-task.ps1 -Day Friday -At 13:30
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-task.ps1 -Data D:\tk          data folder (default: data_dir in the config)
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-task.ps1 -Unregister         remove the task
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-task.ps1 -Clean              "ToolKeeper clean": Mondays at 9:30
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-task.ps1 -Clean -Unregister  remove the clean task
 #
-# The task only runs "check". It never installs anything: updates run only when a person asks
+# The "check" task never installs anything: updates run only when a person asks
 # (the GUI or "toolkeeper update"), see docs/design.md section 4.
+# The "clean" task (-Clean) runs "clean --apply": it deletes only temp files and caches that can be
+# downloaded or built again (docs/design.md section 11). Its log is <data>\last-clean.log.
 #
 # Keep this file ASCII only. Windows PowerShell 5.1 reads a file without BOM as the ANSI code page
 # (cp932 on Japanese Windows), so non-ASCII text breaks the parser. pwsh (7) is not always installed.
@@ -20,9 +24,15 @@ param(
     [string]$At = "09:00",
     [string]$Data = "",
     [string]$Name = "ToolKeeper check",
+    [switch]$Clean,
     [switch]$Unregister
 )
 $ErrorActionPreference = "Stop"
+
+if ($Clean) {
+    if (-not $PSBoundParameters.ContainsKey("Name")) { $Name = "ToolKeeper clean" }
+    if (-not $PSBoundParameters.ContainsKey("At")) { $At = "09:30" }
+}
 
 if ($Unregister) {
     Unregister-ScheduledTask -TaskName $Name -Confirm:$false
@@ -50,17 +60,25 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
 }
 
 if ($Data) { $arguments += " --data `"$Data`"" }
-$arguments += " check"
+if ($Clean) { $arguments += " clean --apply" } else { $arguments += " check" }
 
 $action = New-ScheduledTaskAction -Execute $pythonw -Argument $arguments -WorkingDirectory $repo
 $weekly = New-ScheduledTaskTrigger -Weekly -DaysOfWeek $Day -At $At
-# Priority 7 = below normal. Run a missed start when available. Skip when there is no network.
-$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -RunOnlyIfNetworkAvailable `
-    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 7 -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+# Priority 7 = below normal. Run a missed start when available. Check skips when there is no network
+# (clean does not need it).
+if ($Clean) {
+    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable `
+        -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 7 -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+    $description = "Delete temp files and caches that can be downloaded or built again ($repo)"
+} else {
+    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -RunOnlyIfNetworkAvailable `
+        -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 7 -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+    $description = "Check which tools on this PC are out of date; installs nothing ($repo)"
+}
 # Run only while the user is logged on (no stored password), without admin rights.
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 
 Register-ScheduledTask -TaskName $Name -Action $action -Trigger $weekly -Settings $settings `
-    -Principal $principal -Description "Check which tools on this PC are out of date; installs nothing ($repo)" -Force | Out-Null
+    -Principal $principal -Description $description -Force | Out-Null
 Write-Host "Registered: $Name ($Day at $At)"
 Write-Host "  $pythonw $arguments"

@@ -60,18 +60,18 @@ class Busy(RuntimeError):
 
 
 @contextmanager
-def exclusive(data: Path):
-    """<data>/lock を OS のファイルロックで押さえる。取れなければ Busy（LockWatch と同じ作り）。
-    落ちたプロセスのロックは OS が外すので、ファイルが残っても止まらない"""
+def exclusive(data: Path, name: str = "lock"):
+    """<data>/<name> を OS のファイルロックで押さえる。取れなければ Busy（LockWatch と同じ作り）。
+    落ちたプロセスのロックは OS が外すので、ファイルが残っても止まらない。掃除は clean.lock を使う（design.md §11.1）"""
     import msvcrt
     data.mkdir(parents=True, exist_ok=True)
-    f = open(data / "lock", "a+b")
+    f = open(data / name, "a+b")
     try:
         try:
             f.seek(0)
             msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError as e:
-            raise Busy(f"ほかの ToolKeeper が実行中です（{data / 'lock'}）") from e
+            raise Busy(f"ほかの ToolKeeper が実行中です（{data / name}）") from e
         try:
             yield
         finally:

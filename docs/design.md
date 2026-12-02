@@ -260,6 +260,7 @@ EdgeWebView の古い版）、上げた後の `jdk-21.0.13` の `java.exe` に�
 ## 4. 守ること
 
 - **定期の実行（タスク）は調べるだけで、何も入れない。**入れるのは、人が画面で押したときか、`toolkeeper update` を手で打ったときだけ
+- 例外は掃除（§11）だけ。消すのは、取り直せるか作り直せる物（キャッシュ・一時ファイル）に限る。掃除のタスクは「ToolKeeper check」とは別に、人が登録したときだけ動く
 - 外に出すのは道具の名前だけ（GitHub・endoflife.date・Cygwin のミラー。winget と choco は自分の取得元に問い合わせる）
 - トークンを扱わない
 - 自分で取ったファイルは、SHA-256 と署名を確かめてから実行する（§3.3）
@@ -277,6 +278,8 @@ toolkeeper env --fix <ID>...  # 出した行のうち、直し方のある物を
 toolkeeper env --undo       # 最後の変更を 1 つ戻す
 toolkeeper firewall         # ファイアウォールの規則のうち、プログラムを指す物を出す（§3.9。見るだけ）
 toolkeeper status --json    # 使える状態か（RepoTether の「確かめる」が呼ぶ、§9）
+toolkeeper clean            # 掃除で消す物と大きさを出す（§11。何も消さない）
+toolkeeper clean --apply    # 掃除する
 toolkeeper gui              # 画面
 ```
 
@@ -332,6 +335,7 @@ toolkeeper gui              # 画面
 | `env_vars` | `JAVA_HOME`・`JDK_HOME`・`JRE_HOME`・`PHPRC`・`GS_LIB`・`PYTHONHOME`・`PYTHONPATH`・`NODE_PATH`・`PERL5LIB` | 見る環境変数（§3.7） |
 | `env_commands` | `php`・`java`・`javac`・`python`・`node`・`git`・`gh`・`perl`・`cmake`・`ffmpeg`・`gswin64c`・`7z` | PATH に 2 つあるかを見るコマンド（§3.7）。通信の許可の道具の印にも使う（§3.9）。`bash`・`tar` などは Windows の物が先にあるのが普通なので入れない |
 | `env_fix` | `false` | 画面の環境変数のタブに、書き換え（「選んだものを直す」「最後の変更を戻す」）を出すか（§3.7・§8）。`false` では見るだけ |
+| `clean` | §11.2 の 10 個 | 掃除の対象の並び（§11） |
 
 ファイルに書いたキーだけ既定値を置き換える。並びや表は丸ごと置き換える（足し合わせない）。全部の既定値は `toolkeeper.sample.json`。
 
@@ -495,6 +499,7 @@ RepoTether の「確かめる」と、ToolKeeper の画面の上の欄が使う�
 - `task` はタスクスケジューラの登録を `schtasks /query /tn "ToolKeeper check"` の終了コードで見る（登録は `scripts/register-task.ps1`）。
   次の実行時刻は出さない（`schtasks` の一覧の見出しが言語で変わるため）
 - 道具が無ければ `sources` のその値を `null` にする（Cygwin を入れていない PC など）
+- `clean` は掃除（§11）の状態: `{"registered": タスク「ToolKeeper clean」があるか, "last": 最後に掃除した時刻か null, "failed": その回に失敗した対象の数}`（0.5.0 で足した。無ければ掃除を使っていないとみなす）
 - `winget --version` と `choco --version` だけは呼ぶ（どちらも 1 秒以内）
 
 ### 9.3 exe で配る（Python の要らない形）
@@ -519,3 +524,72 @@ Release に `ToolKeeper-<版>-win-x64.zip` を付ける。中身は `ToolKeeper/
 - 新しい更新を知らせる手段（Windows の通知、Slack、画面を開いたときだけ、RepoTether の「道具」タブの数（§9））
 - choco と二重の物の外し方（`choco uninstall <名前> -n` で choco の記録だけ消せるかを確かめる）。外し終われば `choco_twins` は要らなくなる
 - FFmpeg のように大きい版が上がる物を B に置いたままにするか（2026-10-28 は B に置くと決めた）
+
+## 11. 掃除（`toolkeeper clean`）
+
+2026-12-02 に足した。開発の道具とエージェント（Claude Code）が置いて行く一時ファイルとキャッシュは、成功したらほぼ二度と使わないのに、消す仕組みが無くて溜まり続ける。
+作者の PC（2026-12-01）では `%TEMP%` が 9.6GB（6,121 件のうち 4,624 件が 30 日より前）、そのうち Claude Code の scratchpad が 2.5GB（約 430 セッション分）、
+`~/.claude/file-history` が 313MB、npm のキャッシュが 2.8GB、pip が 901MB、pnpm が 857MB、uv が 20.2GiB、Docker の仮想ディスクが 35.8GB だった。
+
+### 11.1 決まり
+
+- **消すのは、取り直せるか作り直せる物だけ。**消すと困るのは「次に使うときに取り直す時間」と「古い会話の一時ファイルや巻き戻しが使えなくなる」くらいの物に限る
+- `toolkeeper clean` は消す物と大きさを出すだけで、何も消さない。`--apply` を付けたときだけ消す
+- 定期の実行は `scripts\register-task.ps1 -Clean` で登録したときだけ（タスク「ToolKeeper clean」、`--log clean --apply`）。「ToolKeeper check」には混ぜない
+- **使っている物は消さない。**フォルダは中のいちばん新しいファイルの時刻で古さを決める（使っているフォルダは中の何かが新しい）。
+  消す前に名前を変えてみて、変えられなければ（中のファイルを開いているプロセスがある）その 1 つを飛ばす。名前を変えてから中を消すので、消しかけの物が元の名前で残らない
+- リンク（シンボリックリンク・ジャンクション）はたどらない。リンクそのものだけを消す
+- 中身は `\\?\` を付けた書き方で読み・消す。長いパスが有効でない Windows でも 260 文字を超える物を消せる
+  （2026-12-02、試験が `%TEMP%` に残した 349 文字のパスが「パスが見つかりません」で消せなかった）
+- 消し切れなかった物（2026-12-02 は、管理者で動いたインストーラが残した `is-*.tmp\_isetup` で、自分には読む権限しかなかった）は名前を元に戻し、
+  「消せなかった」として数えて出力と履歴の `reason` に出す。対象の失敗にはしない（毎週同じ物で失敗が出続けると、本当の失敗が埋もれる）。
+  名前を変えたまま止まった物（`.tk-clean-<番号>` が付いた物）は、次の回に元の名前として扱って消し直す。
+  途中まで消すとフォルダの時刻が新しくなるので、印の付いた物は古さを見ない
+- 根（ドライブの根・ホーム・Windows・Program Files）を対象にした設定は、その対象を失敗にして何も消さない
+- 対象ごとに独立して動かす。1 つが失敗しても残りは動かす。結果は `<data>/clean-history.jsonl` に足す
+  （`{at, name, ok, removed, bytes, kept, stuck, reason, tail}`。`kept` は使っていたので飛ばした数、`stuck` は消し切れなかった数、`tail` はコマンドの出力の最後の 5 行）
+- 排他は `<data>/clean.lock`（`check` とは別。掃除が長くかかっても `check` を止めない）
+- 終了コード: 0 済み、3 実行中、5 失敗した対象がある。出力は `--log` で `<data>/last-clean.log`（`check` の `last-run.log` とは別）
+
+### 11.2 対象（設定 `clean`）
+
+対象は 2 種類。フォルダの中の物を消すか、道具自身の掃除のコマンドを動かすか。
+
+| キー | 意味 |
+|---|---|
+| `name` | 名前（出力と履歴に出す） |
+| `enabled` | `false` なら動かさない（既定 `true`） |
+| `path` | フォルダ。`%TEMP%`・`%LOCALAPPDATA%`・`%USERPROFILE%`・`~` を展開する。無ければ飛ばす |
+| `glob` | `path` の中のどれを消すか（既定 `*`。`*/*-*-*-*-*` のように深さも書ける） |
+| `older_than_days` | この日数より前から触っていない物だけ消す |
+| `every_days` | この日数ごとに、`glob` に当たる物を古さに関係なく全部消す（前に済んだ時刻は `<data>/clean-state.json`）。`run` にも使う |
+| `run` | フォルダの代わりに動かすコマンドの並び（`[["uv", "cache", "prune"]]`）。先頭のコマンドが PATH に無ければ飛ばす |
+| `if` | `run` の前に動かすコマンド。0 以外で終われば飛ばす（Docker が動いていないなど） |
+
+既定の 10 個（`config.py` の `DEFAULTS`）:
+
+| 名前 | 中身 | 消し方 | 消して困ること |
+|---|---|---|---|
+| `temp` | `%TEMP%` の直下 | 30 日より前 | ほぼ無い（Windows のディスク クリーンアップも 7 日より前の一時ファイルを消す） |
+| `claude-scratchpad` | `%TEMP%\claude\<プロジェクト>\<セッション>` | 30 日より前 | 古い会話に出てくる一時ファイルが開けない |
+| `claude-file-history` | `~/.claude/file-history/<セッション>` | 30 日より前 | 30 日より前の会話を巻き戻せない |
+| `npx` | `%LOCALAPPDATA%\npm-cache\_npx` | 30 日より前 | 次の npx で取り直す |
+| `npm-cache` | `%LOCALAPPDATA%\npm-cache\_cacache` | 30 日ごとに全部 | 次の install で取り直す |
+| `pip-cache` | `%LOCALAPPDATA%\pip\cache` | 30 日ごとに全部 | 同上 |
+| `pnpm-cache` | `%LOCALAPPDATA%\pnpm-cache` | 30 日ごとに全部 | 同上（パッケージの目録） |
+| `uv` | `uv cache prune` | 7 日ごと | 無い（どこからも辿れない物だけ消す） |
+| `docker` | `docker builder prune -f --filter until=720h`、`docker image prune -f`、`docker container prune -f --filter until=720h`（`docker info` が通るときだけ） | 7 日ごと | build cache を作り直す。volume と、名前の付いたイメージは消さない |
+| `playwright-mcp-profiles` | `%LOCALAPPDATA%\ms-playwright\mcp-chrome-*`（Playwright MCP のブラウザのプロファイル） | 60 日より前。**既定は `enabled: false`** | サイトのログインの状態が消える |
+
+Claude Code の `cleanupPeriodDays` が既定の 30 日なら、`claude-scratchpad` と `claude-file-history` は Claude Code 自身が消す。
+会話の記録を残すためにこの値を大きくすると、scratchpad（会話の記録と同じ寿命）と file-history も消えなくなるので、ToolKeeper で消す
+（code.claude.com の claude-directory のページ、2026-12-01 に確かめた）。
+
+入れていないもの（2026-12-01 に確かめた理由）:
+
+- **uv のキャッシュを全部消す（`uv cache clean`）。**Windows の uv はキャッシュから `.venv` へハードリンクで置くので、20.2GiB のうち 16.1GiB は各プロジェクトの `.venv` と同じ実体で、
+  キャッシュから消しても空かない。キャッシュにしか無いのは 4.1GiB で、消すと次の `uv sync` が取り直す
+- **Playwright の古いブラウザ。**`ms-playwright` に版が 3〜4 つずつ残っていたが、どれも今あるプロジェクトの `node_modules`・`.venv`・uv のキャッシュの中の Playwright が
+  使っている版だった（`.links` の先の `browsers.json` で確かめた）。Playwright は `playwright install` のたびに、どこからも使われなくなった版を自分で消す。最新だけ残すと、古い版を使うプロジェクトが毎回取り直す
+- **Docker の仮想ディスクを縮める。**中で消しても `docker_data.vhdx` は小さくならない。縮めるには管理者で diskpart の compact が要るので、ToolKeeper はしない
+- **会話の記録（`~/.claude/projects`）、`node_modules`・`target`・`.venv`。**消すと作り直せない物か、作り直しが重い物

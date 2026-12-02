@@ -50,6 +50,24 @@ DEFAULTS: dict = {
     "env_commands": ["php", "java", "javac", "python", "node", "git", "gh", "perl", "cmake", "ffmpeg", "gswin64c", "7z"],
     # 画面の環境変数のタブで書き換え（直す・戻す）を出すか。既定は見るだけ（PATH を壊すと素人には原因が分からない）
     "env_fix": False,
+    # 掃除（§11）。消すのは取り直せる物だけ。toolkeeper clean --apply か、register-task.ps1 -Clean で登録したタスクのときだけ消す
+    "clean": [
+        {"name": "temp", "path": "%TEMP%", "glob": "*", "older_than_days": 30},
+        {"name": "claude-scratchpad", "path": "%TEMP%\\claude", "glob": "*/*-*-*-*-*", "older_than_days": 30},
+        {"name": "claude-file-history", "path": "~\\.claude\\file-history", "glob": "*", "older_than_days": 30},
+        {"name": "npx", "path": "%LOCALAPPDATA%\\npm-cache\\_npx", "glob": "*", "older_than_days": 30},
+        {"name": "npm-cache", "path": "%LOCALAPPDATA%\\npm-cache\\_cacache", "glob": "*", "every_days": 30},
+        {"name": "pip-cache", "path": "%LOCALAPPDATA%\\pip\\cache", "glob": "*", "every_days": 30},
+        {"name": "pnpm-cache", "path": "%LOCALAPPDATA%\\pnpm-cache", "glob": "*", "every_days": 30},
+        {"name": "uv", "run": [["uv", "cache", "prune"]], "every_days": 7},
+        {"name": "docker", "if": ["docker", "info"], "every_days": 7, "run": [
+            ["docker", "builder", "prune", "-f", "--filter", "until=720h"],
+            ["docker", "image", "prune", "-f"],
+            ["docker", "container", "prune", "-f", "--filter", "until=720h"],
+        ]},
+        {"name": "playwright-mcp-profiles", "path": "%LOCALAPPDATA%\\ms-playwright", "glob": "mcp-chrome-*",
+         "older_than_days": 60, "enabled": False},
+    ],
 }
 
 
