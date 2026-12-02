@@ -117,6 +117,23 @@ class Folder(unittest.TestCase):
         self.assertFalse(old.parent.exists())
         self.assertTrue(other.exists())
 
+    def test_exclude_keeps_matching_entries(self):
+        """%TEMP% の claude は scratchpad の決まりに任せ、temp の決まりでは消さない"""
+        keep = _make(self.root / "Claude" / "proj" / "a.txt", 40)
+        for p in (keep.parent, keep.parent.parent):
+            _age_dir(p, 40)
+        _make(self.root / "claudeX.tmp", 40)
+        r, = clean.run(self._cfg(older_than_days=7, exclude=["claude"]), self.data, apply=True)
+        self.assertEqual(r["removed"], 1)
+        self.assertTrue(keep.exists())
+        self.assertFalse((self.root / "claudeX.tmp").exists())
+
+    def test_exclude_must_be_a_list_of_names(self):
+        _make(self.root / "old.txt", 40)
+        r, = clean.run(self._cfg(older_than_days=7, exclude="claude"), self.data, apply=True)
+        self.assertFalse(r["ok"])
+        self.assertTrue((self.root / "old.txt").exists())
+
     def test_every_days_removes_all_then_waits(self):
         _make(self.root / "a" / "x.txt", 0)
         now = store.now()
@@ -260,6 +277,8 @@ class Defaults(unittest.TestCase):
                     self.assertTrue(t.get("older_than_days") or t.get("every_days"))
         mcp = next(t for t in config.DEFAULTS["clean"] if t["name"] == "playwright-mcp-profiles")
         self.assertIs(mcp["enabled"], False)
+        temp = next(t for t in config.DEFAULTS["clean"] if t["name"] == "temp")
+        self.assertIn("claude", temp["exclude"])  # 7 日で scratchpad まで消さない
 
     def test_design_lists_every_default(self):
         from toolkeeper.paths import APP_DIR

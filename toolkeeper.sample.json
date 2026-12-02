@@ -84,7 +84,10 @@
       "name": "temp",
       "path": "%TEMP%",
       "glob": "*",
-      "older_than_days": 30
+      "older_than_days": 7,
+      "exclude": [
+        "claude"
+      ]
     },
     {
       "name": "claude-scratchpad",

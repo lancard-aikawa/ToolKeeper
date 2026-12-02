@@ -561,6 +561,7 @@ Release に `ToolKeeper-<版>-win-x64.zip` を付ける。中身は `ToolKeeper/
 | `enabled` | `false` なら動かさない（既定 `true`） |
 | `path` | フォルダ。`%TEMP%`・`%LOCALAPPDATA%`・`%USERPROFILE%`・`~` を展開する。無ければ飛ばす |
 | `glob` | `path` の中のどれを消すか（既定 `*`。`*/*-*-*-*-*` のように深さも書ける） |
+| `exclude` | `glob` に当たっても消さない物（`path` からの相対パスの glob、大文字小文字は区別しない。`["claude"]`） |
 | `older_than_days` | この日数より前から触っていない物だけ消す |
 | `every_days` | この日数ごとに、`glob` に当たる物を古さに関係なく全部消す（前に済んだ時刻は `<data>/clean-state.json`）。`run` にも使う |
 | `run` | フォルダの代わりに動かすコマンドの並び（`[["uv", "cache", "prune"]]`）。先頭のコマンドが PATH に無ければ飛ばす |
@@ -570,7 +571,7 @@ Release に `ToolKeeper-<版>-win-x64.zip` を付ける。中身は `ToolKeeper/
 
 | 名前 | 中身 | 消し方 | 消して困ること |
 |---|---|---|---|
-| `temp` | `%TEMP%` の直下 | 30 日より前 | ほぼ無い（Windows のディスク クリーンアップも 7 日より前の一時ファイルを消す） |
+| `temp` | `%TEMP%` の直下。`claude` は除く（`claude-scratchpad` に任せる） | 7 日より前 | ほぼ無い（Windows のディスク クリーンアップも 7 日より前の一時ファイルを消す） |
 | `claude-scratchpad` | `%TEMP%\claude\<プロジェクト>\<セッション>` | 30 日より前 | 古い会話に出てくる一時ファイルが開けない |
 | `claude-file-history` | `~/.claude/file-history/<セッション>` | 30 日より前 | 30 日より前の会話を巻き戻せない |
 | `npx` | `%LOCALAPPDATA%\npm-cache\_npx` | 30 日より前 | 次の npx で取り直す |
@@ -580,6 +581,11 @@ Release に `ToolKeeper-<版>-win-x64.zip` を付ける。中身は `ToolKeeper/
 | `uv` | `uv cache prune` | 7 日ごと | 無い（どこからも辿れない物だけ消す） |
 | `docker` | `docker builder prune -f --filter until=720h`、`docker image prune -f`、`docker container prune -f --filter until=720h`（`docker info` が通るときだけ） | 7 日ごと | build cache を作り直す。volume と、名前の付いたイメージは消さない |
 | `playwright-mcp-profiles` | `%LOCALAPPDATA%\ms-playwright\mcp-chrome-*`（Playwright MCP のブラウザのプロファイル） | 60 日より前。**既定は `enabled: false`** | サイトのログインの状態が消える |
+
+`temp` を 30 日でなく 7 日にした理由（2026-12-02 に `%TEMP%` を見た）: Visual Studio Installer が約 84MB の写し（`<8 文字>.<3 文字>\` に `vs_layout` など）を
+ほぼ毎日 1 つ残し、30 日では 2.5GB ほど溜まり続ける。インストールの部品置き場（`tul0fiig\` に Android NDK・Windows SDK、4.3GB）も 30 日待つ理由が無い。
+`claude` を除くのは、7 日 Claude を使わないだけで、続きを開ける会話の scratchpad まで丸ごと消えるため。
+使っている物（WSL の `swap.vhdx`、VS Code の更新の途中の物）は名前を変えられないか、中が新しいので残る。
 
 Claude Code の `cleanupPeriodDays` が既定の 30 日なら、`claude-scratchpad` と `claude-file-history` は Claude Code 自身が消す。
 会話の記録を残すためにこの値を大きくすると、scratchpad（会話の記録と同じ寿命）と file-history も消えなくなるので、ToolKeeper で消す

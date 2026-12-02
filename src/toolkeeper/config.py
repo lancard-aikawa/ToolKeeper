@@ -52,7 +52,7 @@ DEFAULTS: dict = {
     "env_fix": False,
     # 掃除（§11）。消すのは取り直せる物だけ。toolkeeper clean --apply か、register-task.ps1 -Clean で登録したタスクのときだけ消す
     "clean": [
-        {"name": "temp", "path": "%TEMP%", "glob": "*", "older_than_days": 30},
+        {"name": "temp", "path": "%TEMP%", "glob": "*", "older_than_days": 7, "exclude": ["claude"]},
         {"name": "claude-scratchpad", "path": "%TEMP%\\claude", "glob": "*/*-*-*-*-*", "older_than_days": 30},
         {"name": "claude-file-history", "path": "~\\.claude\\file-history", "glob": "*", "older_than_days": 30},
         {"name": "npx", "path": "%LOCALAPPDATA%\\npm-cache\\_npx", "glob": "*", "older_than_days": 30},

@@ -14,6 +14,7 @@
 - 掃除（`toolkeeper clean`、design.md §11）。`%TEMP%`・Claude Code の scratchpad と file-history・npx・npm / pip / pnpm のキャッシュは古い物か一定の日数ごとに消し、
   uv は `uv cache prune`、Docker は build cache と宙に浮いたイメージを消す。既定は消す物を出すだけで、`--apply` で消す。
   中のファイルを開いているフォルダは飛ばし、リンクはたどらない
+- `%TEMP%` は 7 日より前の物を消す。`%TEMP%\claude` は除き、scratchpad の決まり（30 日）に任せる。対象に `exclude`（消さない物の名前）を書ける
 - `scripts\register-task.ps1 -Clean` で、週 1 回消すタスク「ToolKeeper clean」を登録できる。ログは `data\last-clean.log`
 
 ## 0.4.0

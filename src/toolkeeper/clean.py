@@ -4,6 +4,7 @@
 （中のファイルを開いているプロセスがあれば Windows は名前の変更を断る）。リンクはたどらない。
 """
 import contextlib
+import fnmatch
 import json
 import os
 import re
@@ -160,6 +161,12 @@ def matches(root: Path, pattern: str) -> list[Path]:
     return sorted(out)
 
 
+def _excluded(root: Path, m: Path, patterns: list[str]) -> bool:
+    """m（root からの相対パス、区切りは /）が exclude のどれかに当たるか。大文字小文字は区別しない"""
+    rel = m.relative_to(root).as_posix().lower()
+    return any(fnmatch.fnmatchcase(rel, p.replace("\\", "/").lower()) for p in patterns)
+
+
 def _due(target: dict, state: dict, now: datetime) -> tuple[bool, str | None]:
     days = target.get("every_days")
     if not days:
@@ -179,8 +186,13 @@ def _folder(target: dict, apply: bool, now: datetime) -> dict:
         return {"skipped": f"フォルダがありません: {root}"}
     days = target.get("older_than_days")
     limit = (now - timedelta(days=days)).timestamp() if days else None
+    exclude = target.get("exclude") or []
+    if not isinstance(exclude, list) or not all(isinstance(x, str) and x for x in exclude):
+        raise BadTarget("exclude は名前の並びで書きます（[\"claude\"]）")
     picked = []
     for m in matches(root, target.get("glob") or "*"):
+        if _excluded(root, m, exclude):
+            continue
         newest, size = scan(m)
         # 印の付いた物は前の回に消すと決めた物。途中まで消したことでフォルダの時刻が新しくなっているので、古さを見ない
         if limit is None or newest < limit or _MOVED.search(m.name):
