@@ -28,7 +28,7 @@ ToolKeeper は**この PC に入っている道具そのもの**の版を見る�
 | 区分 | 対象（2026-10-28 の例） | 調べる | 更新のボタン |
 |---|---|---|---|
 | **A. 専用の処理** | PHP（winget へ乗り換える、§7）、Ghostscript、Cygwin | する | 付ける |
-| **B. winget の開発の道具** | `7zip.7zip`、`GitHub.cli`、`Kitware.CMake`、`Gyan.FFmpeg`、`Python.Python.3.14`、`Python.Launcher`、`Rustlang.Rustup`、`StrawberryPerl.StrawberryPerl`、`TeraTermProject.teraterm5`、`Microsoft.OpenJDK.11/17/21`、`EclipseAdoptium.Temurin.11.JDK`、`EclipseAdoptium.Temurin.8.JRE`、`PHP.PHP.NTS.8.3`、`Cygwin.CygwinSetup` | する | 付ける |
+| **B. winget の開発の道具** | `7zip.7zip`、`GitHub.cli`、`Kitware.CMake`、`Gyan.FFmpeg`、`Python.Python.3.14`、`Python.Launcher`、`Rustlang.Rustup`、`StrawberryPerl.StrawberryPerl`、`TeraTermProject.teraterm5`、`Microsoft.OpenJDK.11/17/21`、`EclipseAdoptium.Temurin.11.JDK`、`EclipseAdoptium.Temurin.8.JRE`、`PHP.PHP.NTS.8.3`、`Cygwin.CygwinSetup`、`AuthorSoftware.NVMWindows` | する | 付ける |
 | **C. winget の残り** | 自分で更新するアプリ（Claude・Slack・Zoom・Docker・Notion）、大きく変わるもの（VS 2022 の 17.7 → 17.14、VS Build Tools、WSL、VirtualBox 7.1 → 7.2）、VCRedist、NVIDIA など | する | 付けない（一覧に出すだけ） |
 | **D. choco** | 20 件 | する | 付けない（知らせるだけ） |
 | **E. 大きい版の乗り換え** | Node.js 20（2026-04 にサポート終了）、JDK 8・11、Python・PHP の系列 | サポート終了だけ | 付けない（警告だけ） |
@@ -59,6 +59,12 @@ ToolKeeper は**この PC に入っている道具そのもの**の版を見る�
   Microsoft.OpenJDK は入れたあとの版が `21.0.13.21`、winget の版が `21.0.13.1021` で、上げても更新ありのまま残る（2026-10-29、17 も同じ）。
   4 つの数のうち先頭 3 つが同じで、入っている版の最後の数が winget の最後の数の末尾と同じときだけ同じとみなす
   （`11.0.24.8` と `11.0.24.9` は違う物、`< 3.14.7` は版が分からないので違う物）
+- **まとめての一覧では winget の物と結び付かない物がある。**NVM for Windows 1.1.12（入っている物の発行元は Ecor Ventures LLC、
+  winget の 2.0 からは Author Software Inc.）は、`winget upgrade`・`winget list --source winget` に出ず、`winget list` では
+  `ARP\Machine\X64\...` の行になる。`winget list --id AuthorSoftware.NVMWindows` と ID で絞ると結び付き、`1.1.12 → 2.0.1` が出る（2026-12-18）。
+  そこで区分 B の ID のうち、`winget upgrade` にも `winget list --source winget` にも出なかった物だけを、
+  `winget list --id <ID> --exact --source winget` で 1 件ずつ問う（1 件に 2〜3 秒。入っていなければ終了コード `0x8A150014`）。
+  C の物は ID を知らないので問えない。名前の全体（`NVM for Windows 1.1.12`）で絞っても見つからない
 
 上げる: `winget upgrade --id <ID> --exact --accept-package-agreements --accept-source-agreements --disable-interactivity`
 

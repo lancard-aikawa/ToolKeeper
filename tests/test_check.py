@@ -40,6 +40,12 @@ class Fake(check.Sources):
     def winget_installed(self):
         return winget.parse(fixture("winget_list.txt"))
 
+    def winget_one(self, winget_id):
+        self.one_calls = getattr(self, "one_calls", []) + [winget_id]
+        if winget_id in self.over.get("one_fail", ()):
+            raise RuntimeError("winget list --id が失敗")
+        return winget.parse_one(fixture("winget_list_one.txt"), winget_id) if self.over.get("one") else None
+
     def winget_date(self, winget_id, version):
         self.date_calls.append(winget_id)
         if "date" in self.over:
@@ -289,3 +295,40 @@ class SameBuild(unittest.TestCase):
             cfg = copy.deepcopy(DEFAULTS)
             it = {i["key"]: i for i in check.run(cfg, Path(d), Same())["items"]}["winget:Gyan.FFmpeg"]
         self.assertEqual((it["updatable"], it["notes"], it["latest_date"]), (False, ["same"], None))
+
+
+class WingetOne(unittest.TestCase):
+    """まとめての一覧で結び付かない B の物は、ID で 1 件ずつ問う（NVM for Windows、2026-12-18）"""
+
+    def run_check(self, **over):
+        self.src = Fake(one=True, **over)
+        with tempfile.TemporaryDirectory() as d:
+            self.cfg = copy.deepcopy(DEFAULTS)
+            self.cfg["cygwin_root"] = None
+            return {it["key"]: it for it in check.run(self.cfg, Path(d), self.src)["items"]}, None
+
+    def test_found_by_id(self):
+        items, _ = self.run_check()
+        nvm = items["winget:AuthorSoftware.NVMWindows"]
+        self.assertEqual((nvm["tier"], nvm["installed"], nvm["latest"], nvm["updatable"]), ("B", "1.1.12", "2.0.1", True))
+
+    def test_only_ids_missing_from_bulk_lists_are_asked(self):
+        self.run_check()
+        listed = {r["id"] for r in winget.parse(fixture("winget_list.txt"))["items"]}
+        self.assertIn("AuthorSoftware.NVMWindows", self.src.one_calls)
+        self.assertFalse(set(self.src.one_calls) & listed)
+        self.assertNotIn("Gyan.FFmpeg", self.src.one_calls)  # upgrade に出ている
+
+    def test_not_installed_is_not_listed(self):
+        items, _ = self.run_check()
+        self.assertIn("Kitware.CMake", self.src.one_calls)
+        self.assertNotIn("winget:Kitware.CMake", items)
+
+    def test_one_failure_does_not_stop_others(self):
+        self.src = Fake(one=True, one_fail={"Kitware.CMake"})
+        with tempfile.TemporaryDirectory() as d:
+            cfg = copy.deepcopy(DEFAULTS)
+            cfg["cygwin_root"] = None
+            r = check.run(cfg, Path(d), self.src)
+        self.assertIn("winget list --id Kitware.CMake", [f["source"] for f in r["failed"]])
+        self.assertIn("winget:AuthorSoftware.NVMWindows", {it["key"] for it in r["items"]})

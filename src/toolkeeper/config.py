@@ -23,6 +23,7 @@ DEFAULTS: dict = {
         "EclipseAdoptium.Temurin.8.JRE",
         "PHP.PHP.NTS.8.3",
         "Cygwin.CygwinSetup",
+        "AuthorSoftware.NVMWindows",
     ],
     "cygwin_root": "C:\\cygwin64",
     "ghostscript": True,

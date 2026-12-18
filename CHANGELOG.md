@@ -2,6 +2,12 @@
 
 <!-- 見出しは `## <版番号>` の形にする。まだ出していない変更は「## 未公開」に書き、リリースのときに版番号へ書き換える -->
 
+## 未公開
+
+- 区分 B の ID で、`winget upgrade`・`winget list` のまとめての一覧に出なかった物は、`winget list --id <ID> --exact` で 1 件ずつ問う（design.md §3.1）。
+  NVM for Windows 1.1.12 は、まとめての一覧では winget の物と結び付かず、2.0.1 があっても出なかった
+- 区分 B に `AuthorSoftware.NVMWindows`（NVM for Windows）を足した。`toolkeeper.json` で `winget_update` を書いている人は、自分で足す
+
 ## 0.5.0
 
 上げるときに気を付けること:

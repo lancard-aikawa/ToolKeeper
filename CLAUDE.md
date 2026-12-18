@@ -8,6 +8,8 @@
 - **プロセスを勝手に終了しない。**Cygwin の更新の前に動いている物があれば、名前を出して止める
 - 自分で取ったインストーラは SHA-256 と署名を確かめてから実行する。トークンは扱わない
 - winget の表は言語で見出しが変わる。見出しの文字で探さず、`-----` の行と全角 2 桁の数え方で列を切る（design.md §3.1）
+- winget のまとめての一覧（`upgrade`・`list`）は、発行元の名前が変わった物などを winget の物と結び付けず、黙って落とす。
+  B の物が出ないと言われたら、まず `winget list --id <ID>` で出るかを見る（design.md §3.1、NVM for Windows）
 - テストで本物の winget・choco・ネットを使わない。出力は `tests/fixtures/` に小さく作って読ませる（日本語の名前の行を必ず入れる）
 - `check.json` と `status --json` は RepoTether が読む（design.md §9）。名前や意味を変えたら `schema` を上げ、design.md §9 と RepoTether の両方を直す。
   ToolKeeper から RepoTether を呼ばない

@@ -116,6 +116,28 @@ def installed() -> dict:
     return parse(_run(["list", "--source", "winget", *COMMON]))
 
 
+# 「入力条件に一致するインストール済みのパッケージが見つかりませんでした」(APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND)
+NOT_FOUND = 0x8A150014
+
+
+def installed_one(winget_id: str) -> dict | None:
+    """ID で絞って、その 1 件が入っているか。入っていなければ None。1 件に 2〜3 秒かかる。
+    まとめての一覧（upgrade・list）では winget の物と結び付かない物も、ID で絞ると結び付く（§3.1）"""
+    r = subprocess.run(["winget", "list", "--id", winget_id, "--exact", "--source", "winget", *COMMON],
+                       capture_output=True, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    text = r.stdout.decode("utf-8", errors="replace")
+    if "-----" not in text:
+        if r.returncode & 0xFFFFFFFF == NOT_FOUND:
+            return None
+        tail = "\n".join(text.strip().splitlines()[-3:])
+        raise RuntimeError(f"winget list --id {winget_id} が失敗しました（終了コード {r.returncode}）: {tail}")
+    return parse_one(text, winget_id)
+
+
+def parse_one(text: str, winget_id: str) -> dict | None:
+    return next((row for row in parse(text)["items"] if row["id"].lower() == winget_id.lower()), None)
+
+
 def release_date(winget_id: str, version: str) -> str | None:
     """その版の公開日。1 件に 1〜6 秒かかる"""
     r = subprocess.run(["winget", "show", "--id", winget_id, "--exact", "--version", version, *COMMON],

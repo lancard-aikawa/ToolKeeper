@@ -41,6 +41,15 @@ class ParseList(unittest.TestCase):
         self.assertEqual(by_id["Microsoft.WSL"]["version"], "2.3.26.0")
 
 
+class ParseOne(unittest.TestCase):
+    def test_row_by_id(self):
+        row = winget.parse_one(fixture("winget_list_one.txt"), "authorsoftware.nvmwindows")
+        self.assertEqual((row["name"], row["version"], row["available"]), ("NVM for Windows 1.1.12", "1.1.12", "2.0.1"))
+
+    def test_other_id(self):
+        self.assertIsNone(winget.parse_one(fixture("winget_list_one.txt"), "Kitware.CMake"))
+
+
 class ParseOtherLanguage(unittest.TestCase):
     def test_english_header_and_second_table(self):
         text = (

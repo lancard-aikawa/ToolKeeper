@@ -16,7 +16,8 @@
     "EclipseAdoptium.Temurin.11.JDK",
     "EclipseAdoptium.Temurin.8.JRE",
     "PHP.PHP.NTS.8.3",
-    "Cygwin.CygwinSetup"
+    "Cygwin.CygwinSetup",
+    "AuthorSoftware.NVMWindows"
   ],
   "cygwin_root": "C:\\cygwin64",
   "ghostscript": true,

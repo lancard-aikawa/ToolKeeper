@@ -18,6 +18,7 @@ class Sources:
     """外とのやりとり。試験では差し替える"""
     winget_upgrades = staticmethod(winget.upgrades)
     winget_installed = staticmethod(winget.installed)
+    winget_one = staticmethod(winget.installed_one)
     winget_date = staticmethod(winget.release_date)
     choco_available = staticmethod(choco.available)
     choco_outdated = staticmethod(choco.outdated)
@@ -78,21 +79,43 @@ def _winget(cfg, src, lookup, items, failed):
         return
     update_ids = set(cfg["winget_update"])
     seen = set()
-    for row in up["items"]:
+
+    def add(row):
         seen.add(row["id"])
         same = _same_build(row["version"], row["available"])
         items.append(_item(f"winget:{row['id']}", "B" if row["id"] in update_ids else "C", row["name"],
                            row["version"], row["available"], not same, notes=["same"] if same else None))
+
+    for row in up["items"]:
+        add(row)
     if up["pinned"]:
         items.append(_item("winget:(pinned)", "C", "pin で止めた物", None, None, False, notes=[f"pinned:{up['pinned']}"]))
 
     # サポート終了: 更新の無い物も含めて、規則に当たる物を全部見る
     rules = cfg["eol"]
     try:
-        inst = src.winget_installed()["items"] if rules else []
+        inst = src.winget_installed()["items"] if rules or update_ids else []
     except Exception as e:  # noqa: BLE001
         failed.append({"source": "winget list", "reason": _reason(e)})
-        inst = []
+        return
+
+    # B の物で、まとめての一覧に出なかった物は、ID で絞って 1 件ずつ問う（§3.1）。
+    # 発行元の名前が変わった物（NVM for Windows 1.1.12 は Ecor Ventures、2.0 から Author Software）は、
+    # まとめての一覧では winget の物と結び付かず ARP\... の行になり、upgrade にも出ない。ID で絞ると結び付く
+    known = {r["id"].lower() for r in inst} | {i.lower() for i in seen}
+    for wid in cfg["winget_update"]:
+        if wid.lower() in known:
+            continue
+        try:
+            row = src.winget_one(wid)
+        except Exception as e:  # noqa: BLE001
+            failed.append({"source": f"winget list --id {wid}", "reason": _reason(e)})
+            continue
+        if not row:
+            continue
+        inst.append(row)
+        if row["available"]:
+            add(row)
     by_key = {it["key"]: it for it in items}
     for row in inst:
         hit = eol.match(rules, row["id"])
