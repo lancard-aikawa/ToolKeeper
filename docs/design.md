@@ -573,12 +573,13 @@ Release に `ToolKeeper-<版>-win-x64.zip` を付ける。中身は `ToolKeeper/
 | `run` | フォルダの代わりに動かすコマンドの並び（`[["uv", "cache", "prune"]]`）。先頭のコマンドが PATH に無ければ飛ばす |
 | `if` | `run` の前に動かすコマンド。0 以外で終われば飛ばす（Docker が動いていないなど） |
 
-既定の 10 個（`config.py` の `DEFAULTS`）:
+既定の 11 個（`config.py` の `DEFAULTS`）:
 
 | 名前 | 中身 | 消し方 | 消して困ること |
 |---|---|---|---|
 | `temp` | `%TEMP%` の直下。`claude` は除く（`claude-scratchpad` に任せる） | 7 日より前 | ほぼ無い（Windows のディスク クリーンアップも 7 日より前の一時ファイルを消す） |
 | `claude-scratchpad` | `%TEMP%\claude\<プロジェクト>\<セッション>` | 30 日より前 | 古い会話に出てくる一時ファイルが開けない |
+| `claude-scratchpad-s` | `%TEMP%\claude\s\<番号>`（新しい Claude Code の scratchpad。名前に `-` が無く、上の glob に当たらない） | 30 日より前 | 同上 |
 | `claude-file-history` | `~/.claude/file-history/<セッション>` | 30 日より前 | 30 日より前の会話を巻き戻せない |
 | `npx` | `%LOCALAPPDATA%\npm-cache\_npx` | 30 日より前 | 次の npx で取り直す |
 | `npm-cache` | `%LOCALAPPDATA%\npm-cache\_cacache` | 30 日ごとに全部 | 次の install で取り直す |

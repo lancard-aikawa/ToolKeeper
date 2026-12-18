@@ -280,6 +280,26 @@ class Defaults(unittest.TestCase):
         temp = next(t for t in config.DEFAULTS["clean"] if t["name"] == "temp")
         self.assertIn("claude", temp["exclude"])  # 7 日で scratchpad まで消さない
 
+    def test_new_scratchpad_layout_is_covered(self):
+        """新しい形の %TEMP%\\claude\\s\\<番号> も、古い形の <16 進>\\<セッション> も、どれかの既定の決まりに当たる"""
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            old = root / "0123456789abcdef" / "9b6ebd34-2766-4787-b9ef-ab5624f1ee91"
+            new = root / "s" / "543008699272"
+            keep = root / "bash-edit-diff"
+            for p in (old, new, keep):
+                p.mkdir(parents=True)
+            hit = set()
+            for t in config.DEFAULTS["clean"]:
+                if t.get("path", "").startswith("%TEMP%\\claude"):
+                    sub = t["path"][len("%TEMP%\\claude"):].strip("\\")
+                    base = root / sub if sub else root
+                    hit |= set(clean.matches(base, t["glob"]))
+            self.assertIn(old, hit)
+            self.assertIn(new, hit)
+            self.assertNotIn(keep, hit)  # Claude Code 自身の物は消さない
+
     def test_design_lists_every_default(self):
         from toolkeeper.paths import APP_DIR
         text = (APP_DIR / "docs" / "design.md").read_text(encoding="utf-8")

@@ -2,6 +2,10 @@
 
 <!-- 見出しは `## <版番号>` の形にする。まだ出していない変更は「## 未公開」に書き、リリースのときに版番号へ書き換える -->
 
+## 未公開
+
+- 掃除の既定に `claude-scratchpad-s`（`%TEMP%\claude\s\<番号>`、30 日より前）を足した。新しい Claude Code は scratchpad をここに置き、名前に `-` が無いので `claude-scratchpad` の glob に当たらず、消えずに溜まっていた。`toolkeeper.json` で `clean` を書いている人は、自分で足す
+
 ## 0.5.1
 
 - 区分 B の ID で、`winget upgrade`・`winget list` のまとめての一覧に出なかった物は、`winget list --id <ID> --exact` で 1 件ずつ問う（design.md §3.1）。

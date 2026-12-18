@@ -55,6 +55,8 @@ DEFAULTS: dict = {
     "clean": [
         {"name": "temp", "path": "%TEMP%", "glob": "*", "older_than_days": 7, "exclude": ["claude"]},
         {"name": "claude-scratchpad", "path": "%TEMP%\\claude", "glob": "*/*-*-*-*-*", "older_than_days": 30},
+        # 新しい Claude Code は %TEMP%\claude\s\<番号>\scratchpad に置く。名前に - が無いので上の glob に当たらない
+        {"name": "claude-scratchpad-s", "path": "%TEMP%\\claude\\s", "glob": "*", "older_than_days": 30},
         {"name": "claude-file-history", "path": "~\\.claude\\file-history", "glob": "*", "older_than_days": 30},
         {"name": "npx", "path": "%LOCALAPPDATA%\\npm-cache\\_npx", "glob": "*", "older_than_days": 30},
         {"name": "npm-cache", "path": "%LOCALAPPDATA%\\npm-cache\\_cacache", "glob": "*", "every_days": 30},

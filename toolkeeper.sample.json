@@ -97,6 +97,12 @@
       "older_than_days": 30
     },
     {
+      "name": "claude-scratchpad-s",
+      "path": "%TEMP%\\claude\\s",
+      "glob": "*",
+      "older_than_days": 30
+    },
+    {
       "name": "claude-file-history",
       "path": "~\\.claude\\file-history",
       "glob": "*",
