@@ -23,8 +23,12 @@ HISTORY_FILE = "history.jsonl"
 TAIL_LINES = 20
 TICK_SECONDS = 2.0
 # winget の終了コード（符号なし）。APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE（-1978335189）は
-# 「上げる物が無い」（ほかで先に上げた）なので失敗にしない
+# 「上げる物が無い」。ほかで先に上げたときと、新しい版がこの PC に合わない（入れた範囲などが違う）ときの両方で出るので、
+# 入っている版を問い直し、変わっていなければ失敗にする（§4、NVM for Windows、2026-12-18）
 NOT_APPLICABLE = {0x8A15002B}
+NOT_APPLICABLE_REASON = ("winget は新しい版をこの PC に入れられないと判断しました（入れた範囲（PC 全体・ユーザー）、"
+                         "インストーラーの種類、CPU のどれかが winget の定義と合いません）。\n"
+                         "winget では上げられないので、配布元のインストーラーで手で上げてください")
 # 出力の最後の行の「…終了コードで失敗しました: 1603」の 1603（インストーラ自身の終了コード。文は言語で変わるので数だけ見る）
 _INNER_CODE = re.compile(r"[:：]\s*(\d{3,10})\s*$")
 # Windows インストーラーのエラーのうち、管理者でないとできないもの。1730: 管理者でないと消せない（2026-10-29 Strawberry Perl。
@@ -50,6 +54,8 @@ def plan(result: dict, keys: list[str]) -> list[dict]:
             bad.append(f"{k}: 区分 {it['tier']} は更新しません（A・B だけ。design.md §2）")
         elif not it["updatable"]:
             bad.append(f"{k}: 新しい版がありません")
+        elif "noupgrade" in (it.get("notes") or []):
+            bad.append(f"{k}: winget はこの版をこの PC に入れられないと判断しました。配布元のインストーラーで手で上げてください")
         elif k == "php":
             bad.append("php: 手で入れた PHP は、先に winget へ乗り換えてください（design.md §7）")
         elif _kind(k) not in RUNNERS:
@@ -272,8 +278,17 @@ def _read_env(read):
         return None
 
 
+def _still_old(it: dict, installed_now) -> bool:
+    """0x8A15002B のあと、入っている版が前のままか。問えなければ False（前と同じく「済み」とみなす）"""
+    try:
+        row = installed_now(it["key"].split(":", 1)[1])
+    except Exception:  # noqa: BLE001
+        return False
+    return bool(row) and row["version"] == it["installed"]
+
+
 def run(cfg: dict, data: Path, keys: list[str], out=None, runners: dict | None = None, explain=explain,
-        read_env=env.read_registry, msi_events=msi_errors) -> list[dict]:
+        read_env=env.read_registry, msi_events=msi_errors, installed_now=winget.installed_one) -> list[dict]:
     """選んだ物を順に上げ、動かした物の結果を 1 件ずつ返す。1 つが失敗したら、そこで止める。
     1 件ごとに前と後でレジストリの環境変数と PATH を比べ、変わっていれば env に入れる"""
     out = out or sys.stdout
@@ -295,9 +310,11 @@ def run(cfg: dict, data: Path, keys: list[str], out=None, runners: dict | None =
             out.write(tail + "\n")
         after = _read_env(read_env) if before is not None else None
         changed = env.changes(before, after, cfg["env_vars"]) if after is not None else []
-        ok = code == 0 or (_kind(it["key"]) == "winget" and code in NOT_APPLICABLE)
-        msi = msi_events(started) if not ok and _kind(it["key"]) == "winget" else []
-        reason = None if ok else _reason(it, code, tail, explain, msi)
+        not_applicable = (_kind(it["key"]) == "winget" and code in NOT_APPLICABLE
+                          and _still_old(it, installed_now))
+        ok = code == 0 or (_kind(it["key"]) == "winget" and code in NOT_APPLICABLE and not not_applicable)
+        msi = msi_events(started) if not ok and not not_applicable and _kind(it["key"]) == "winget" else []
+        reason = NOT_APPLICABLE_REASON if not_applicable else None if ok else _reason(it, code, tail, explain, msi)
         rec = {"at": store.iso(store.now()), "key": it["key"], "from": it["installed"], "to": it["latest"],
                "ok": ok, "code": f"0x{code:08X}", "reason": reason,
                "admin": any(e["code"] in ADMIN_CODES for e in msi), "env": changed, "tail": None if code == 0 else tail}

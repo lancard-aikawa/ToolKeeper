@@ -5,6 +5,10 @@
 ## 未公開
 
 - 掃除の既定に `claude-scratchpad-s`（`%TEMP%\claude\s\<番号>`、30 日より前）を足した。新しい Claude Code は scratchpad をここに置き、名前に `-` が無いので `claude-scratchpad` の glob に当たらず、消えずに溜まっていた。`toolkeeper.json` で `clean` を書いている人は、自分で足す
+- winget が「適用できる更新が無い」（`0x8A15002B`）と返したとき、入っている版を問い直し、前のままなら「失敗」にした。
+  これまでは「済み」と出ていた。NVM for Windows 1.1.12 は PC 全体に入っていて、winget の 2.0.1 はユーザーごとの入れ方だけなので、winget では上げられない
+- そうして上げられなかった版は、`notes` に `noupgrade` を付け、「winget では上げられない（手で上げる）」と出して、更新のボタンを付けない。
+  0.5.1 で「済み」と記録された分にも付く
 
 ## 0.5.1
 

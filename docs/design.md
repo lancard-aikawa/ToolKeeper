@@ -311,7 +311,14 @@ toolkeeper gui              # 画面
     この MSI は `--silent` を外しても UAC の確認を出さない（OpenJDK とは違う）ので、管理者のターミナルで上げてもらう（§8）
   - 上げてよいのは `check.json` で区分が A・B、`updatable` の物だけ。1 つでも外れた物を選んだら、どれも動かさずに理由を出して止める
   - 手で入れた PHP（`php`）は選べない。§7 の乗り換えを案内する
-  - winget の `0x8A15002B`（上げる物が無い。ほかで先に上げた）は失敗にしない
+  - winget の `0x8A15002B`（上げる物が無い）は、`winget list --id <ID> --exact` で入っている版を問い直す。
+    版が変わっていれば（ほかで先に上げた）失敗にしない。前のままなら失敗にし、「winget はこの PC に入れられないと判断した。手で上げる」と出す。
+    winget は、入れた範囲（PC 全体・ユーザー）・インストーラーの種類・CPU が定義と合わない版には上げない。
+    NVM for Windows 1.1.12 は PC 全体に入っていて、winget の 2.0.1 は `Scope: user` だけなので、この終了コードで止まった（2026-12-18）。
+    問い直せなければ、前と同じく失敗にしない
+  - その版は、次の `check` から `notes` に `noupgrade` を付け、更新のボタンを付けない（`summary.updatable` にも数えない）。
+    印は履歴（`code` が `0x8A15002B` で、`from` が今の版、`to` が今の最新）から付けるので、新しい版が出るか手で上げれば消える。
+    `ok` は見ない（0.5.1 までは「済み」と書いていた）
   - 1 つが失敗したらそこで止め、残りは動かさない（「残りの N 件は動かしていません: 名前」と出す。履歴にも足さない）。
     同じ理由で続けて失敗し、UAC の確認だけが続くことがある（2026-10-29、OpenJDK 17 が失敗したあとも 21 に進んだ）。
     終わったら `check` をもう一度流して `check.json` を今の状態にする（`--no-check` で流さない）
@@ -482,7 +489,8 @@ RepoTether（`../RepoTether`）の「脆弱性」タブの隣に「道具」タ�
 - `new` は前回の `check` に無かった更新（同じ `key` で `latest` が変わったものも含む）。初めての `check` では全部 `false`
 - `notes` は短い印の並び: `twin:<key>`（choco と winget で二重）、`pinned`（choco の pin）、`pinned:<件数>`（winget の pin。`key` が `winget:(pinned)` の行）、
   `running:<名前>`（Cygwin のプロセスが動いている）、`manual`（手で入れた PHP。§7 の乗り換え）、`old:<版>`（Ghostscript の古い版も入っている）、
-  `same`（winget は更新ありと出すが、版の書き方が違うだけで同じ物。§3.1。`updatable` は `false`）
+  `same`（winget は更新ありと出すが、版の書き方が違うだけで同じ物。§3.1。`updatable` は `false`）、
+  `noupgrade`（winget がこの版をこの PC に入れられないと判断した。§4。`updatable` は `true` のまま、更新のボタンは付けない）
 - `failed` は調べられなかった取得元と理由。1 つが失敗しても `items` は残りの分を出す
 - `summary.env` は環境変数と PATH（§3.7）で「切れている」と注意の数（後から足したので、無ければ 0 とみなす）。中身は `<data>/env.json`（パスを含むので RepoTether には渡さない）
 - 手元のパスは入れない（RepoTether が画面の画像を撮ることがあるため。場所は `status` で返す）

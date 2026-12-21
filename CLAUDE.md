@@ -10,6 +10,8 @@
 - winget の表は言語で見出しが変わる。見出しの文字で探さず、`-----` の行と全角 2 桁の数え方で列を切る（design.md §3.1）
 - winget のまとめての一覧（`upgrade`・`list`）は、発行元の名前が変わった物などを winget の物と結び付けず、黙って落とす。
   B の物が出ないと言われたら、まず `winget list --id <ID>` で出るかを見る（design.md §3.1、NVM for Windows）
+- winget の `0x8A15002B` は「ほかで先に上げた」とは限らない。入れた範囲などが合わず上げられないときも出る。
+  理由は winget-pkgs の installer.yaml の `Scope` などと、入っている物の登録（HKLM / HKCU）を比べて見る（design.md §4）
 - テストで本物の winget・choco・ネットを使わない。出力は `tests/fixtures/` に小さく作って読ませる（日本語の名前の行を必ず入れる）
 - `check.json` と `status --json` は RepoTether が読む（design.md §9）。名前や意味を変えたら `schema` を上げ、design.md §9 と RepoTether の両方を直す。
   ToolKeeper から RepoTether を呼ばない

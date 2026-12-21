@@ -5,7 +5,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from toolkeeper import check, cygwin, eol, ghostscript, winget
+from toolkeeper import check, cygwin, eol, ghostscript, labels, winget
 from toolkeeper.config import DEFAULTS
 from tests.helpers import fixture
 
@@ -295,6 +295,48 @@ class SameBuild(unittest.TestCase):
             cfg = copy.deepcopy(DEFAULTS)
             it = {i["key"]: i for i in check.run(cfg, Path(d), Same())["items"]}["winget:Gyan.FFmpeg"]
         self.assertEqual((it["updatable"], it["notes"], it["latest_date"]), (False, ["same"], None))
+
+
+class NotApplicable(unittest.TestCase):
+    """winget が「この PC には合わない」と上げなかった版には印を付け、更新の数に入れない"""
+
+    def run_with_history(self, to, frm=None, ok=False):
+        with tempfile.TemporaryDirectory() as d:
+            data = Path(d)
+            with open(data / "history.jsonl", "w", encoding="utf-8") as f:
+                f.write("壊れた行\n")
+                f.write(json.dumps({"key": "winget:Gyan.FFmpeg", "from": frm or ff_row()["version"], "to": to,
+                                    "ok": ok, "code": "0x8A15002B"}) + "\n")
+            cfg = copy.deepcopy(DEFAULTS)
+            cfg["cygwin_root"] = None
+            r = check.run(cfg, data, Fake())
+        return r, {it["key"]: it for it in r["items"]}["winget:Gyan.FFmpeg"]
+
+    def test_marked_for_same_version(self):
+        base, _ = self.run_with_history("0.0")
+        r, ff = self.run_with_history(ff_row()["available"])
+        self.assertIn("noupgrade", ff["notes"])
+        self.assertTrue(ff["updatable"])
+        self.assertEqual(r["summary"]["updatable"], base["summary"]["updatable"] - 1)
+        self.assertFalse(labels.can_update(ff))
+        self.assertIn("winget では上げられない", labels.note_text(ff))
+
+    def test_old_record_written_as_done_is_marked_too(self):
+        """0.5.1 までは「済み」(ok: true) と書いていた"""
+        _, ff = self.run_with_history(ff_row()["available"], ok=True)
+        self.assertIn("noupgrade", ff["notes"])
+
+    def test_newer_version_clears_mark(self):
+        _, ff = self.run_with_history("0.0")
+        self.assertNotIn("noupgrade", ff["notes"])
+
+    def test_installed_version_changed_clears_mark(self):
+        _, ff = self.run_with_history(ff_row()["available"], frm="0.0")
+        self.assertNotIn("noupgrade", ff["notes"])
+
+
+def ff_row():
+    return {r["id"]: r for r in winget.parse(fixture("winget_upgrade.txt"))["items"]}["Gyan.FFmpeg"]
 
 
 class WingetOne(unittest.TestCase):

@@ -3,6 +3,7 @@
 取得元ごとに独立して動かす。1 つが失敗しても残りは出し、失敗した物は failed に理由を付けて出す。
 何かを入れる処理はここから呼ばない（§4）。
 """
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -247,6 +248,37 @@ def _dates(src, cache, items) -> None:
         store.write_json(path, kept)
 
 
+def _history(path: Path) -> list[dict]:
+    """update.py が書く history.jsonl。無ければ空、壊れた行は飛ばす"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict):
+            out.append(rec)
+    return out
+
+
+def _not_applicable(data: Path, items) -> None:
+    """winget が「この PC には合わない」と上げなかった版に印を付ける。0x8A15002B（update.py の NOT_APPLICABLE）で終わり、
+    上げる前の版が今も入っていて、上げようとした版が今の最新と同じ物。ok は見ない（0.5.1 までは「済み」と書いていた）。
+    同じ版のあいだは更新のボタンを付けない（押しても同じ理由で止まる）。新しい版が出るか、版が変われば印は消える"""
+    seen = set()
+    for rec in _history(data / "history.jsonl"):
+        if rec.get("code") == "0x8A15002B":
+            seen.add((rec.get("key"), rec.get("from"), rec.get("to")))
+    for it in items:
+        if it["updatable"] and (it["key"], it["installed"], it["latest"]) in seen:
+            it["notes"].append("noupgrade")
+
+
 def _env(cfg, src, data, t, failed) -> int:
     """環境変数と PATH（§3.7）。パスを含むので check.json には数だけを出し、中身は env.json に書く"""
     try:
@@ -273,6 +305,7 @@ def run(cfg: dict, data: Path, src: Sources | None = None) -> dict:
     _cygwin(cfg, src, cache, items, failed)
     _choco(cfg, src, items, failed)
     _dates(src, cache, items)
+    _not_applicable(data, items)
     env_count = _env(cfg, src, data, t, failed)
 
     prev = store.read_json(data / CHECK_FILE) or {}
@@ -286,7 +319,8 @@ def run(cfg: dict, data: Path, src: Sources | None = None) -> dict:
         "toolkeeper": __version__,
         "checked_at": store.iso(t),
         "summary": {
-            "updatable": sum(1 for it in items if it["updatable"] and it["tier"] in ("A", "B")),
+            "updatable": sum(1 for it in items if it["updatable"] and it["tier"] in ("A", "B")
+                             and "noupgrade" not in it["notes"]),
             "eol": sum(1 for it in items if it["eol"] and it["eol"]["state"] in ("ended", "soon")),
             "new": sum(1 for it in items if it["new"]),
             "failed": len(failed),

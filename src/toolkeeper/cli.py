@@ -90,7 +90,7 @@ def _print_table(result: dict, show_all: bool) -> None:
     rows = [it for it in result["items"]
             if show_all or it["tier"] in ("A", "B", "E") or (it.get("eol") and it["eol"]["state"] != "ok")]
     for it in rows:
-        mark = "*" if it["updatable"] and it["tier"] in ("A", "B") else " "
+        mark = "*" if it["updatable"] and it["tier"] in ("A", "B") and "noupgrade" not in it["notes"] else " "
         print(f"{mark} {_fit(TIER_LABEL[it['tier']], 11)} {_fit(it['name'], 36)} {_fit(it['installed'] or '-', 16, True)} -> "
               f"{_fit(it['latest'] or '-', 16)} {_fit(it.get('latest_date') or '-', 10)} {note_text(it)}")
     hidden = len(result["items"]) - len(rows)
